@@ -73,3 +73,66 @@ Plugins/**/Intermediate/*
 
 # Cache files for the editor to use
 DerivedDataCache/*
+
+# Unreal: extra generated dirs
+.vscode/
+*.VC.opendb
+*.opensdf
+*.sdf
+*.suo
+*.user
+*.xcuserstate
+xcuserdata/
+Plugins/**/Saved/*
+Plugins/**/DerivedDataCache/*
+Saved/
+Intermediate/
+DerivedDataCache/
+Binaries/
+*.log
+*.dmp
+*.crash
+*.sym
+*.pdb
+*.ilk
+*.exp
+
+# Rider / JetBrains
+.idea/
+*.iml
+*.ipr
+*.iws
+*.DotSettings.user
+.idea_modules/
+cmake-build-*/
+.idea/**/workspace.xml
+.idea/**/tasks.xml
+.idea/**/usage.statistics.xml
+.idea/**/shelf
+.idea/**/dictionaries
+.idea/**/dataSources/
+.idea/**/dynamic.xml
+.idea/**/contentModel.xml
+.idea/.gradle
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+.fseventsd
+.TemporaryItems
+.DocumentRevisions-V100
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+.AppleDB
+.AppleDesktop
+Network Trash Folder
+Temporary Items
+.apdisk
+Icon?
+
+# Mannequin animations
+Content/Characters/UEFN_Mannequin/Animations/

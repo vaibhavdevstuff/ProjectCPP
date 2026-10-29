@@ -1,0 +1,122 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "InputActionValue.h"
+#include "GameFramework/Character.h"
+#include "Lancer.generated.h"
+
+class UInputMappingContext;
+class UInputAction;
+class USpringArmComponent;
+class UCameraComponent;
+
+UCLASS()
+class PROJECTCPP_API ALancer : public ACharacter
+{
+	GENERATED_BODY()
+
+public:
+	// Sets default values for this character's properties
+	ALancer();
+
+#pragma region Inputs
+	
+protected:
+	UPROPERTY(EditAnywhere, Category="Input")
+	UInputMappingContext* InputMappingContext;
+	
+	UPROPERTY(EditAnywhere, Category="Input|Actions")
+	UInputAction* MoveAction;
+	
+	UPROPERTY(EditAnywhere, Category="Input|Actions")
+	UInputAction* LookAction;
+	
+	UPROPERTY(EditAnywhere, Category="Input|Actions")
+	UInputAction* SprintAction;
+	
+	UPROPERTY(EditAnywhere, Category="Input|Actions")
+	UInputAction* JumpAction;
+	
+	UPROPERTY(EditAnywhere, Category="Input|Actions")
+	UInputAction* AimAction;
+	
+	void Move(const FInputActionValue& Value);
+	void Look(const FInputActionValue& Value);
+	void PerformJump();
+	void StartSprint();
+	void StopSprint();
+	void StartAim();
+	void StopAim();
+	
+#pragma endregion 
+	
+private:
+	//Locomotion
+	UPROPERTY(EditAnywhere, Category="Locomotion")
+	float SprintSpeed = 600.f;
+	UPROPERTY(EditAnywhere, Category="Locomotion")
+	float SpeedIntrpRate = 6.f;
+	
+	//Camera
+	UPROPERTY(EditAnywhere, Category="Camera|Aim")
+	float DefaultSpringArmLength = 400.f;
+	UPROPERTY(EditAnywhere, Category="Camera|Aim")
+	float AimSpringArmLength = 70.f;
+	UPROPERTY(EditAnywhere, Category="Camera|Aim")
+	FVector DefaultSpringArmSocketOffset = FVector::ZeroVector;
+	UPROPERTY(EditAnywhere, Category="Camera|Aim")
+	FVector AimSpringArmSocketOffset = FVector(0.f, 40.f, 50.f);
+	UPROPERTY(EditAnywhere, Category="Camera|Aim")
+	float CameraAimIntrpRate = 15.f;
+
+private:
+	UPROPERTY(VisibleAnywhere)
+	USpringArmComponent* SpringArm;
+	
+	UPROPERTY(VisibleAnywhere)
+	UCameraComponent* Camera;
+	
+	UCharacterMovementComponent* MovementComponent;
+	
+private:
+	float CachedRunSpeed;
+	float TargetMaxSpeed;
+	float TargetSpringArmLength;
+	FVector TargetSpringArmSocketOffset;
+	
+	bool Sprinting;
+	bool Aiming;
+
+protected:
+	virtual void BeginPlay() override;
+
+public:	
+	virtual void Tick(float DeltaTime) override;
+	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
+	
+private:
+	void PlayerCameraAndRotationSetup();
+	void InitEnhanceInput();
+	
+	void HandleMovement(float Right, float Forward);
+	void HandleLook(float Yaw, float Pitch);
+	void InterpolateMaxVelocity(float DeltaTime);
+	void InterpolateCamera(float DeltaTime);
+	
+public: //Getters
+	float GetSprintSpeed() const
+	{
+		return SprintSpeed;
+	}
+	bool IsSprinting() const
+	{
+		return Sprinting;
+	}
+	bool IsAiming() const
+	{
+		return Aiming;
+	}
+
+};

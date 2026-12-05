@@ -12,6 +12,15 @@ class UInputAction;
 class USpringArmComponent;
 class UCameraComponent;
 
+UENUM(BlueprintType)
+enum class ELancerMovementMode : uint8
+{
+	Walking,
+	Flying,
+	Hovering,
+	Freefall
+};
+
 UCLASS()
 class PROJECTCPP_API ALancer : public ACharacter
 {
@@ -42,15 +51,27 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Input|Actions")
 	UInputAction* AimAction;
 	
+	UPROPERTY(EditAnywhere, Category="Input|Actions")
+	UInputAction* HoverAction;
+	
 	void Move(const FInputActionValue& Value);
 	void Look(const FInputActionValue& Value);
 	void PerformJump();
+	
 	void StartSprint();
 	void StopSprint();
+	
 	void StartAim();
 	void StopAim();
 	
+	void StartFlying();
+	void StopFlying();
+	
+	void StartHover();
+	
 #pragma endregion 
+	
+#pragma region Camera
 	
 private:
 	//Locomotion
@@ -70,20 +91,59 @@ private:
 	FVector AimSpringArmSocketOffset = FVector(0.f, 40.f, 50.f);
 	UPROPERTY(EditAnywhere, Category="Camera|Aim")
 	float CameraAimIntrpRate = 15.f;
+	UPROPERTY(EditAnywhere, Category="Camera|Aim")
+	float FOVChangeRate = 15.f;
+	
+	UPROPERTY(EditAnywhere, Category="Camera|Flying")
+	float FlyingFOV = 110.f;
 
 private:
+	UPROPERTY(VisibleAnywhere)
+	float DefaultFOV;
+	
 	UPROPERTY(VisibleAnywhere)
 	USpringArmComponent* SpringArm;
 	
 	UPROPERTY(VisibleAnywhere)
 	UCameraComponent* Camera;
 	
+private:
+	void SetMoveCamera();
+	void SetFlyingCamera();
+	void SetHoverCamera();
+	
+	void InterpolateFOV(float DeltaTime);
+	void InterpolateCamera(float DeltaTime);
+
+	
+#pragma endregion 
+	
+#pragma region Flying
+	
+private:
+	UPROPERTY(EditAnywhere, Category="Flying")
+	float FlyingSpeed = 800.f;
+	
+	UPROPERTY(EditAnywhere, Category="Flying")
+	float FlyingBreaking = 600.f;
+	
+	UPROPERTY(EditAnywhere, Category="Flying")
+	float HoveringSpeed = 200.f;
+	
+#pragma endregion 
+	
+protected:
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Lancer")
+	ELancerMovementMode LancerMovementMode = ELancerMovementMode::Walking;
+	
+private:
 	UCharacterMovementComponent* MovementComponent;
 	
 private:
 	float CachedRunSpeed;
 	float TargetMaxSpeed;
 	float TargetSpringArmLength;
+	float TargetFOV;
 	FVector TargetSpringArmSocketOffset;
 	
 	bool Sprinting;
@@ -99,13 +159,18 @@ public:
 private:
 	void PlayerCameraAndRotationSetup();
 	void InitEnhanceInput();
+	void SetLancerMode(ELancerMovementMode NewMode);
 	
 	void HandleMovement(float Right, float Forward);
 	void HandleLook(float Yaw, float Pitch);
 	void InterpolateMaxVelocity(float DeltaTime);
-	void InterpolateCamera(float DeltaTime);
+
 	
-public: //Getters
+	
+	
+#pragma region Getters
+	
+public: 
 	float GetSprintSpeed() const
 	{
 		return SprintSpeed;
@@ -118,5 +183,19 @@ public: //Getters
 	{
 		return Aiming;
 	}
+	float GetFlyingSpeed() const
+	{
+		return FlyingSpeed;
+	}
+	bool IsFlying() const
+	{
+		return LancerMovementMode == ELancerMovementMode::Flying;
+	}
+	bool IsHovering() const
+	{
+		return LancerMovementMode == ELancerMovementMode::Hovering;
+	}
+	
+#pragma endregion 
 
 };

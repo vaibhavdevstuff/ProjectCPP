@@ -5,7 +5,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Camera/CameraComponent.h"
-#include  "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 
 // Sets default values
 ALancer::ALancer()
@@ -36,6 +36,8 @@ void ALancer::PlayerCameraAndRotationSetup()
 	//Cmaera Setup
 	Camera = CreateDefaultSubobject<UCameraComponent>(FName("Camera"));
 	Camera->SetupAttachment(SpringArm);
+
+	DefaultFOV = Camera->FieldOfView;
 }
 
 // Called when the game starts or when spawned
@@ -46,9 +48,10 @@ void ALancer::BeginPlay()
 	MovementComponent = GetCharacterMovement();
 	CachedRunSpeed = MovementComponent->MaxWalkSpeed;
 	TargetMaxSpeed = CachedRunSpeed;
+	TargetFOV = DefaultFOV;
 	TargetSpringArmLength = DefaultSpringArmLength;
 	TargetSpringArmSocketOffset = DefaultSpringArmSocketOffset;
-	
+
 	InitEnhanceInput();
 }
 
@@ -66,6 +69,36 @@ void ALancer::InitEnhanceInput()
 	}
 }
 
+void ALancer::SetLancerMode(ELancerMovementMode NewMode)
+{
+	if (LancerMovementMode == NewMode)
+		return;
+
+	LancerMovementMode = NewMode;
+
+	switch (LancerMovementMode)
+	{
+	case ELancerMovementMode::Walking:
+		MovementComponent->SetMovementMode(MOVE_Walking);
+		TargetFOV = DefaultFOV;
+		break;
+
+	case ELancerMovementMode::Flying:
+		MovementComponent->SetMovementMode(MOVE_Flying);
+		TargetFOV = FlyingFOV;
+		break;
+
+	case ELancerMovementMode::Hovering:
+		TargetFOV = DefaultFOV;
+		break;
+
+	case ELancerMovementMode::Freefall:
+		MovementComponent->SetMovementMode(MOVE_Falling);
+		TargetFOV = DefaultFOV;
+		break;
+	}
+}
+
 void ALancer::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
@@ -74,22 +107,25 @@ void ALancer::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 	{
 		//Movement
 		InputComponent->BindAction(MoveAction, ETriggerEvent::Triggered, this, &ALancer::Move);
-		
+
 		//Look
 		InputComponent->BindAction(LookAction, ETriggerEvent::Triggered, this, &ALancer::Look);
-		
+
 		//Sprint
 		InputComponent->BindAction(SprintAction, ETriggerEvent::Started, this, &ALancer::StartSprint);
 		InputComponent->BindAction(SprintAction, ETriggerEvent::Completed, this, &ALancer::StopSprint);
 		InputComponent->BindAction(SprintAction, ETriggerEvent::Canceled, this, &ALancer::StopSprint);
-		
+
 		//Jump
 		InputComponent->BindAction(JumpAction, ETriggerEvent::Triggered, this, &ALancer::PerformJump);
-		
+
 		//Aim
 		InputComponent->BindAction(AimAction, ETriggerEvent::Started, this, &ALancer::StartAim);
 		InputComponent->BindAction(AimAction, ETriggerEvent::Completed, this, &ALancer::StopAim);
 		InputComponent->BindAction(AimAction, ETriggerEvent::Canceled, this, &ALancer::StopAim);
+
+		//Hover
+		InputComponent->BindAction(HoverAction, ETriggerEvent::Triggered, this, &ALancer::StartHover);
 	}
 }
 
@@ -107,11 +143,23 @@ void ALancer::Look(const FInputActionValue& Value)
 
 void ALancer::PerformJump()
 {
+	if (IsFlying() || IsHovering())
+	{
+		StopFlying();
+		return;
+	}
+
 	ALancer::Jump();
 }
 
 void ALancer::StartSprint()
 {
+	if (MovementComponent->IsFalling() || IsHovering())
+	{
+		StartFlying();
+		return;
+	}
+
 	Sprinting = true;
 	TargetMaxSpeed = SprintSpeed;
 }
@@ -125,7 +173,7 @@ void ALancer::StopSprint()
 void ALancer::StartAim()
 {
 	Aiming = true;
-	
+
 	TargetSpringArmLength = AimSpringArmLength;
 	TargetSpringArmSocketOffset = AimSpringArmSocketOffset;
 }
@@ -133,9 +181,38 @@ void ALancer::StartAim()
 void ALancer::StopAim()
 {
 	Aiming = false;
-	
+
 	TargetSpringArmLength = DefaultSpringArmLength;
 	TargetSpringArmSocketOffset = DefaultSpringArmSocketOffset;
+}
+
+void ALancer::StartFlying()
+{
+	SetLancerMode(ELancerMovementMode::Flying);
+	MovementComponent->MaxFlySpeed = FlyingSpeed;
+
+	MovementComponent->BrakingDecelerationFlying = 0.f;
+
+	MovementComponent->bOrientRotationToMovement = false;
+	MovementComponent->bUseControllerDesiredRotation = true;
+}
+
+void ALancer::StopFlying()
+{
+	MovementComponent->SetMovementMode(MOVE_Walking);
+	SetLancerMode(ELancerMovementMode::Walking);
+	MovementComponent->bOrientRotationToMovement = true;
+	MovementComponent->bUseControllerDesiredRotation = false;
+}
+
+void ALancer::StartHover()
+{
+	if (LancerMovementMode != ELancerMovementMode::Flying) return;
+
+	SetLancerMode(ELancerMovementMode::Hovering);
+
+	MovementComponent->MaxFlySpeed = HoveringSpeed;
+	MovementComponent->BrakingDecelerationFlying = FlyingBreaking;
 }
 
 #pragma endregion
@@ -144,9 +221,10 @@ void ALancer::StopAim()
 void ALancer::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-	
+
 	InterpolateMaxVelocity(DeltaTime);
 	InterpolateCamera(DeltaTime);
+	InterpolateFOV(DeltaTime);
 }
 
 void ALancer::HandleMovement(float Right, float Forward)
@@ -156,8 +234,10 @@ void ALancer::HandleMovement(float Right, float Forward)
 	const FRotator Rotation = Controller->GetControlRotation();
 	const FRotator YawRotation = FRotator(0.0f, Rotation.Yaw, 0.0f);
 
-	const FVector ForwardDirection = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X);
-	const FVector RightDirection = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::Y);
+	const FRotator MoveRotation = IsFlying() ? Rotation : YawRotation;
+
+	const FVector ForwardDirection = FRotationMatrix(MoveRotation).GetUnitAxis(EAxis::X);
+	const FVector RightDirection = FRotationMatrix(MoveRotation).GetUnitAxis(EAxis::Y);
 
 	AddMovementInput(ForwardDirection, Forward);
 	AddMovementInput(RightDirection, Right);
@@ -173,15 +253,36 @@ void ALancer::HandleLook(float Yaw, float Pitch)
 
 void ALancer::InterpolateMaxVelocity(float DeltaTime)
 {
-	const float FinalVelocity = FMath::FInterpTo(MovementComponent->MaxWalkSpeed, TargetMaxSpeed, DeltaTime, SpeedIntrpRate);
+	const float FinalVelocity = FMath::FInterpTo(MovementComponent->MaxWalkSpeed, TargetMaxSpeed, DeltaTime,
+	                                             SpeedIntrpRate);
 	MovementComponent->MaxWalkSpeed = FinalVelocity;
+}
+
+#pragma region Camera
+
+void ALancer::SetMoveCamera()
+{
+}
+
+void ALancer::SetFlyingCamera()
+{
+}
+
+void ALancer::InterpolateFOV(float DeltaTime)
+{
+	const float FinalFOV = FMath::FInterpTo(Camera->FieldOfView, TargetFOV, DeltaTime, FOVChangeRate);
+	Camera->FieldOfView = FinalFOV;
 }
 
 void ALancer::InterpolateCamera(float DeltaTime)
 {
-	const float FinalArmLength = FMath::FInterpTo(SpringArm->TargetArmLength, TargetSpringArmLength, DeltaTime, CameraAimIntrpRate);
-	const FVector FinalSocketOffset = FMath::VInterpTo(SpringArm->SocketOffset, TargetSpringArmSocketOffset, DeltaTime, CameraAimIntrpRate);
-	
+	const float FinalArmLength = FMath::FInterpTo(SpringArm->TargetArmLength, TargetSpringArmLength, DeltaTime,
+	                                              CameraAimIntrpRate);
+	const FVector FinalSocketOffset = FMath::VInterpTo(SpringArm->SocketOffset, TargetSpringArmSocketOffset, DeltaTime,
+	                                                   CameraAimIntrpRate);
+
 	SpringArm->TargetArmLength = FinalArmLength;
 	SpringArm->SocketOffset = FinalSocketOffset;
 }
+
+#pragma endregion

@@ -26,8 +26,13 @@ void ULancerAnimInstance::NativeUpdateAnimation(float DeltaTime)
 	Super::NativeUpdateAnimation(DeltaTime);
 	
 	UpdateFalling();
+	UpdateFlying();
+	UpdateHovering();
+	UpdateLean();
+	
 	UpdateGroundSpeed();
 	UpdateMoveBlendValue();
+	UpdateFlyBlendValue();
 }
 
 void ULancerAnimInstance::UpdateFalling()
@@ -35,6 +40,33 @@ void ULancerAnimInstance::UpdateFalling()
 	if (!MovementComponent) return;
 	
 	IsFalling = MovementComponent->IsFalling();
+}
+
+void ULancerAnimInstance::UpdateFlying()
+{
+	if (!LancerCharacter) return;
+	
+	IsFlying = LancerCharacter->IsFlying();
+}
+
+void ULancerAnimInstance::UpdateLean()
+{
+	if (!LancerCharacter || !MovementComponent) return;
+
+	// world velocity -> relative to the character's facing
+	const FVector Local = LancerCharacter->GetActorRotation().UnrotateVector(MovementComponent->Velocity);
+	const float MaxSpeed = FMath::Max(LancerCharacter->GetFlyingSpeed(), 1.f);
+
+	LeanLR = FMath::Clamp(Local.Y / MaxSpeed, -1.f, 1.f); // + = moving right
+	LeanUD = FMath::Clamp(Local.Z / MaxSpeed, -1.f, 1.f); // + = moving up
+	
+}
+
+void ULancerAnimInstance::UpdateHovering()
+{
+	if (!LancerCharacter) return;
+	
+	IsHovering = LancerCharacter->IsHovering();
 }
 
 void ULancerAnimInstance::UpdateGroundSpeed()
@@ -54,5 +86,13 @@ void ULancerAnimInstance::UpdateMoveBlendValue()
 		}
 		else
 			MoveBlendValue = 1.f + (GroundVelocity - RunVelocity) / (SprintVelocity - RunVelocity);
+	}
+}
+
+void ULancerAnimInstance::UpdateFlyBlendValue()
+{
+	if(LancerCharacter && MovementComponent && LancerCharacter->IsFlying())
+	{
+		FlyBlendValue = GroundVelocity / MovementComponent->MaxFlySpeed;
 	}
 }

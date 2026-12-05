@@ -35,16 +35,36 @@ public:
 	UPROPERTY(BlueprintReadOnly)
 	bool IsFalling;
 	
+	
 	UPROPERTY(BlueprintReadOnly)
 	float GroundVelocity;
 	
 	UPROPERTY(BlueprintReadOnly)
 	float MoveBlendValue;
 	
+	UPROPERTY(BlueprintReadOnly, Category="Flying")
+	float FlyBlendValue;
+	
+	UPROPERTY(BlueprintReadOnly, Category="Flying")
+	bool IsFlying;
+	
+	UPROPERTY(BlueprintReadOnly, Category="Flying")
+	bool IsHovering;
+	
+	UPROPERTY(BlueprintReadOnly, Category="Flying")
+	float LeanLR;
+	
+	UPROPERTY(BlueprintReadOnly, Category="Flying")
+	float LeanUD;
+	
 private:
 	void UpdateFalling();
+	void UpdateFlying();
+	void UpdateLean();
+	void UpdateHovering();
 	void UpdateGroundSpeed();
 	void UpdateMoveBlendValue();
+	void UpdateFlyBlendValue();
 	
 public:
 	bool IsRunning() const
@@ -54,6 +74,11 @@ public:
 	bool IsSprinting() const
 	{
 		return GroundVelocity >= SprintVelocity;
+	}
+	UFUNCTION(BlueprintPure, Category="Lancer", meta=(BlueprintThreadSafe))
+	bool IsAirborne() const
+	{
+		return IsFlying || IsHovering;
 	}
 	
 };

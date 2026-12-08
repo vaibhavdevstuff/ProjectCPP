@@ -28,8 +28,8 @@ void ULancerAnimInstance::NativeUpdateAnimation(float DeltaTime)
 	UpdateFalling();
 	UpdateFlying();
 	UpdateHovering();
-	UpdateLean();
-	
+	UpdateLean(DeltaTime);
+
 	UpdateGroundSpeed();
 	UpdateMoveBlendValue();
 	UpdateFlyBlendValue();
@@ -49,17 +49,39 @@ void ULancerAnimInstance::UpdateFlying()
 	IsFlying = LancerCharacter->IsFlying();
 }
 
-void ULancerAnimInstance::UpdateLean()
+void ULancerAnimInstance::UpdateLean(float DeltaTime)
 {
-	if (!LancerCharacter || !MovementComponent) return;
+	if (!LancerCharacter || !MovementComponent || DeltaTime <= KINDA_SMALL_NUMBER) return;
 
-	// world velocity -> relative to the character's facing
-	const FVector Local = LancerCharacter->GetActorRotation().UnrotateVector(MovementComponent->Velocity);
-	const float MaxSpeed = FMath::Max(LancerCharacter->GetFlyingSpeed(), 1.f);
+	const FRotator ControlRotation = LancerCharacter->GetControlRotation();
 
-	LeanLR = FMath::Clamp(Local.Y / MaxSpeed, -1.f, 1.f); // + = moving right
-	LeanUD = FMath::Clamp(Local.Z / MaxSpeed, -1.f, 1.f); // + = moving up
-	
+	// First frame has nothing to compare against
+	if (!bHasPrevControlRotation)
+	{
+		PrevControlRotation = ControlRotation;
+		bHasPrevControlRotation = true;
+		return;
+	}
+
+	const FRotator Delta = (ControlRotation - PrevControlRotation).GetNormalized();
+	PrevControlRotation = ControlRotation;
+
+	// Velocity relative to facing: Y = strafe, Z = climb
+	const FVector LocalVelocity = LancerCharacter->GetActorRotation().UnrotateVector(MovementComponent->Velocity);
+	const float FlySpeed = FMath::Max(LancerCharacter->GetFlyingSpeed(), 1.f);
+
+	// Turning leans harder the faster we move
+	const float TurnScale = FMath::Lerp(MinTurnLeanScale, 1.f,
+	                                    FMath::Clamp(MovementComponent->Velocity.Size() / FlySpeed, 0.f, 1.f));
+
+	const float TargetLR = FMath::Clamp(
+		Delta.Yaw / DeltaTime / MaxYawRate * TurnScale + LocalVelocity.Y / FlySpeed, -1.f, 1.f); // + = right
+	const float TargetUD = FMath::Clamp(
+		Delta.Pitch / DeltaTime / MaxPitchRate * TurnScale + LocalVelocity.Z / FlySpeed, -1.f, 1.f); // + = up
+
+	LeanLR = FMath::FInterpTo(LeanLR, TargetLR, DeltaTime, LeanInterpSpeed);
+	LeanUD = FMath::FInterpTo(LeanUD, TargetUD, DeltaTime, LeanInterpSpeed);
+	BankAngle = LeanLR * MaxBankAngle;
 }
 
 void ULancerAnimInstance::UpdateHovering()

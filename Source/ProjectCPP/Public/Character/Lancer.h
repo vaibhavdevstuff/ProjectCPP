@@ -53,7 +53,7 @@ protected:
 	
 	UPROPERTY(EditAnywhere, Category="Input|Actions")
 	UInputAction* HoverAction;
-	
+
 	void Move(const FInputActionValue& Value);
 	void Look(const FInputActionValue& Value);
 	void PerformJump();
@@ -129,7 +129,19 @@ private:
 	
 	UPROPERTY(EditAnywhere, Category="Flying")
 	float HoveringSpeed = 200.f;
-	
+
+	// Lower = slower to reach full speed, feels heavier
+	UPROPERTY(EditAnywhere, Category="Flying", meta=(ClampMin="0.0"))
+	float FlyingAcceleration = 1000.f;
+
+	// Slowdown in flight when no move input
+	UPROPERTY(EditAnywhere, Category="Flying", meta=(ClampMin="0.0"))
+	float FlightBraking = 400.f;
+
+	// Body yaw speed in flight, deg/s
+	UPROPERTY(EditAnywhere, Category="Flying", meta=(ClampMin="0.0"))
+	float FlyingTurnRate = 200.f;
+
 #pragma endregion 
 	
 protected:
@@ -141,6 +153,8 @@ private:
 	
 private:
 	float CachedRunSpeed;
+	float CachedAcceleration;
+	float CachedTurnRate;
 	float TargetMaxSpeed;
 	float TargetSpringArmLength;
 	float TargetFOV;

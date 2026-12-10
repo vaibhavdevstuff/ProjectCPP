@@ -47,6 +47,8 @@ void ALancer::BeginPlay()
 
 	MovementComponent = GetCharacterMovement();
 	CachedRunSpeed = MovementComponent->MaxWalkSpeed;
+	CachedAcceleration = MovementComponent->MaxAcceleration;
+	CachedTurnRate = MovementComponent->RotationRate.Yaw;
 	TargetMaxSpeed = CachedRunSpeed;
 	TargetFOV = DefaultFOV;
 	TargetSpringArmLength = DefaultSpringArmLength;
@@ -191,7 +193,9 @@ void ALancer::StartFlying()
 	SetLancerMode(ELancerMovementMode::Flying);
 	MovementComponent->MaxFlySpeed = FlyingSpeed;
 
-	MovementComponent->BrakingDecelerationFlying = 0.f;
+	MovementComponent->BrakingDecelerationFlying = FlightBraking;
+	MovementComponent->MaxAcceleration = FlyingAcceleration;
+	MovementComponent->RotationRate.Yaw = FlyingTurnRate;
 
 	MovementComponent->bOrientRotationToMovement = false;
 	MovementComponent->bUseControllerDesiredRotation = true;
@@ -201,6 +205,8 @@ void ALancer::StopFlying()
 {
 	MovementComponent->SetMovementMode(MOVE_Walking);
 	SetLancerMode(ELancerMovementMode::Walking);
+	MovementComponent->MaxAcceleration = CachedAcceleration;
+	MovementComponent->RotationRate.Yaw = CachedTurnRate;
 	MovementComponent->bOrientRotationToMovement = true;
 	MovementComponent->bUseControllerDesiredRotation = false;
 }
@@ -213,6 +219,8 @@ void ALancer::StartHover()
 
 	MovementComponent->MaxFlySpeed = HoveringSpeed;
 	MovementComponent->BrakingDecelerationFlying = FlyingBreaking;
+	MovementComponent->MaxAcceleration = CachedAcceleration;
+	MovementComponent->RotationRate.Yaw = CachedTurnRate;
 }
 
 #pragma endregion

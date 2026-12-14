@@ -54,6 +54,9 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Input|Actions")
 	UInputAction* HoverAction;
 
+	UPROPERTY(EditAnywhere, Category="Input|Actions")
+	UInputAction* DashAction;
+
 	void Move(const FInputActionValue& Value);
 	void Look(const FInputActionValue& Value);
 	void PerformJump();
@@ -69,6 +72,9 @@ protected:
 	
 	void StartHover();
 	
+	void Dash();
+	void EndDashFOV();
+	
 #pragma endregion 
 	
 #pragma region Camera
@@ -79,6 +85,23 @@ private:
 	float SprintSpeed = 600.f;
 	UPROPERTY(EditAnywhere, Category="Locomotion")
 	float SpeedIntrpRate = 6.f;
+
+	//Dash
+	UPROPERTY(EditAnywhere, Category="Locomotion|Dash", meta=(ClampMin="0.0"))
+	float DashSpeed = 1500.f;
+	UPROPERTY(EditAnywhere, Category="Locomotion|Dash", meta=(ClampMin="0.01"))
+	float DashDuration = 0.2f;
+	UPROPERTY(EditAnywhere, Category="Locomotion|Dash", meta=(ClampMin="0.0"))
+	float DashCooldown = 1.f;
+
+	UPROPERTY(EditAnywhere, Category="Locomotion|Dash")
+	UAnimMontage* DashMontage;
+
+	UPROPERTY(EditAnywhere, Category="Camera|Dash", meta=(ClampMin="5.0", ClampMax="170.0"))
+	float DashFOV = 105.f;
+
+	float NextDashTime = 0.f;
+	FTimerHandle DashFOVTimer;
 	
 	//Camera
 	UPROPERTY(EditAnywhere, Category="Camera|Aim")

@@ -1,11 +1,15 @@
 #include "Character/Lancer.h"
 
 #include "Components/InputComponent.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
+#include "TimerManager.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/RootMotionSource.h"
 
 // Sets default values
 ALancer::ALancer()
@@ -128,6 +132,9 @@ void ALancer::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 
 		//Hover
 		InputComponent->BindAction(HoverAction, ETriggerEvent::Triggered, this, &ALancer::StartHover);
+
+		//Dash
+		InputComponent->BindAction(DashAction, ETriggerEvent::Started, this, &ALancer::Dash);
 	}
 }
 
@@ -170,6 +177,38 @@ void ALancer::StopSprint()
 {
 	Sprinting = false;
 	TargetMaxSpeed = CachedRunSpeed;
+}
+
+void ALancer::Dash()
+{
+	if (LancerMovementMode != ELancerMovementMode::Walking || !MovementComponent->IsMovingOnGround()) return;
+
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (Now < NextDashTime) return;
+	NextDashTime = Now + DashCooldown;
+
+	FVector Direction = GetLastMovementInputVector().GetSafeNormal2D();
+	if (Direction.IsZero()) Direction = GetActorForwardVector();
+
+	const TSharedPtr<FRootMotionSource_ConstantForce> Force = MakeShared<FRootMotionSource_ConstantForce>();
+	Force->InstanceName = FName("Dash");
+	Force->AccumulateMode = ERootMotionAccumulateMode::Override;
+	Force->Duration = DashDuration;
+	Force->Force = Direction * DashSpeed;
+	Force->FinishVelocityParams.Mode = ERootMotionFinishVelocityMode::ClampVelocity;
+	Force->FinishVelocityParams.ClampVelocity = MovementComponent->MaxWalkSpeed;
+	MovementComponent->ApplyRootMotionSource(Force);
+
+	PlayAnimMontage(DashMontage);
+
+	TargetFOV = DashFOV;
+	GetWorldTimerManager().SetTimer(DashFOVTimer, this, &ALancer::EndDashFOV, DashDuration);
+}
+
+void ALancer::EndDashFOV()
+{
+	// Flying or hovering may have set its own FOV during the dash
+	if (LancerMovementMode == ELancerMovementMode::Walking) TargetFOV = DefaultFOV;
 }
 
 void ALancer::StartAim()
